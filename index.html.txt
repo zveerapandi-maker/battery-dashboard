@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battery Monitor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            max-width: 400px;
+            width: 100%;
+            background: #16213e;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            color: #00d2ff;
+            font-size: 1.8em;
+            letter-spacing: 1px;
+        }
+        .battery-icon {
+            font-size: 3em;
+            text-align: center;
+            margin: 10px 0;
+        }
+        .total-voltage {
+            text-align: center;
+            background: #0f3460;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .total-voltage .value {
+            font-size: 3em;
+            font-weight: bold;
+            color: #00d2ff;
+        }
+        .total-voltage .label {
+            font-size: 0.9em;
+            color: #aaa;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .box {
+            background: #0f3460;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        .box .value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #00d2ff;
+        }
+        .box .label {
+            font-size: 0.8em;
+            color: #aaa;
+            margin-top: 5px;
+        }
+        .cell-section {
+            background: #0f3460;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .cell-section h3 {
+            color: #00d2ff;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .cell-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #333;
+        }
+        .cell-row:last-child { border-bottom: none; }
+        .status {
+            text-align: center;
+            color: #4caf50;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.8em;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>BATTERY MONITOR</h1>
+            <div class="battery-icon">🔋</div>
+        </div>
+
+        <div class="total-voltage">
+            <div class="value" id="voltage">--.--</div>
+            <div class="label">Total Volt</div>
+        </div>
+
+        <div class="grid">
+            <div class="box">
+                <div class="value" id="current">--.--</div>
+                <div class="label">Current (A)</div>
+            </div>
+            <div class="box">
+                <div class="value" id="power">--.--</div>
+                <div class="label">Power (W)</div>
+            </div>
+            <div class="box">
+                <div class="value" id="soc">--</div>
+                <div class="label">SOC (%)</div>
+            </div>
+            <div class="box">
+                <div class="value" id="temp">--.-</div>
+                <div class="label">Temp (°C)</div>
+            </div>
+        </div>
+
+        <div class="cell-section">
+            <h3>Cells Voltage</h3>
+            <div class="cell-row"><span>Cell 1</span><span id="cell1">--.---</span></div>
+            <div class="cell-row"><span>Cell 2</span><span id="cell2">--.---</span></div>
+            <div class="cell-row"><span>Cell 3</span><span id="cell3">--.---</span></div>
+            <div class="cell-row"><span>Cell 4</span><span id="cell4">--.---</span></div>
+        </div>
+
+        <div class="status" id="status">● Normal</div>
+
+        <div class="footer">Data updates every 20s via ThingSpeak</div>
+    </div>
+
+    <script>
+        const channelID = "3474879";
+        const readAPIKey = "ICXDRA8IO56BKVBY";
+        const apiUrl = `https://api.thingspeak.com/channels/${channelID}/feeds.json?api_key=${readAPIKey}&results=1`;
+
+        async function fetchData() {
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                if (data.feeds && data.feeds.length > 0) {
+                    const last = data.feeds[0];
+                    document.getElementById("voltage").textContent = parseFloat(last.field1 || 0).toFixed(2);
+                    document.getElementById("current").textContent = parseFloat(last.field2 || 0).toFixed(2);
+                    document.getElementById("power").textContent = (parseFloat(last.field1) * parseFloat(last.field2)).toFixed(1);
+                    document.getElementById("soc").textContent = last.field3 || "0";
+                    document.getElementById("temp").textContent = parseFloat(last.field4 || 0).toFixed(1);
+                    document.getElementById("cell1").textContent = parseFloat(last.field5 || 0).toFixed(3);
+                    document.getElementById("cell2").textContent = parseFloat(last.field6 || 0).toFixed(3);
+                    document.getElementById("cell3").textContent = parseFloat(last.field7 || 0).toFixed(3);
+                    document.getElementById("cell4").textContent = parseFloat(last.field8 || 0).toFixed(3);
+
+                    // Simple status indicator
+                    const current = parseFloat(last.field2 || 0);
+                    const statusEl = document.getElementById("status");
+                    if (current > 0.5) {
+                        statusEl.textContent = "● Charging";
+                        statusEl.style.color = "#4caf50";
+                    } else if (current < -0.5) {
+                        statusEl.textContent = "● Discharging";
+                        statusEl.style.color = "#ff9800";
+                    } else {
+                        statusEl.textContent = "● Idle";
+                        statusEl.style.color = "#2196f3";
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching data:", error);
+            }
+        }
+
+        fetchData();
+        setInterval(fetchData, 20000); // Update every 20s
+    </script>
+</body>
+</html>
